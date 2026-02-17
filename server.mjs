@@ -3,7 +3,7 @@ import next from "next";
 import { Server as IOServer } from "socket.io";
 
 const dev = process.env.NODE_ENV !== "production";
-const hostname = "localhost";
+const hostname = "0.0.0.0";
 const port = parseInt(process.env.PORT || "3000", 10);
 
 const app = next({ dev, hostname, port });
@@ -19,12 +19,18 @@ const io = new IOServer(server, {
 
 io.on("connection", (socket) => {
   socket.on("room:join", ({ roomId }) => {
-    socket.data.roomId = roomId;
-    socket.join(roomId);
+  socket.data.roomId = roomId;
+  socket.join(roomId);
 
-    socket.emit("room:joined", { roomId });
-    socket.to(roomId).emit("peer:joined");
-  });
+  const room = io.sockets.adapter.rooms.get(roomId);
+  const size = room ? room.size : 0;
+
+  socket.emit("room:joined", { roomId });
+
+  if (size > 1) {
+    io.to(roomId).emit("peer:joined");
+  }
+});
 
   socket.on("webrtc:offer", (payload) => {
     const roomId = socket.data.roomId;
@@ -57,6 +63,6 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(port, () => {
-  console.log(`> Ready on http://${hostname}:${port}`);
+server.listen(port, "0.0.0.0", () => {
+  console.log(`> Ready on http://localhost:${port}`);
 });
